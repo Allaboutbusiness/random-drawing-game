@@ -71,6 +71,9 @@ input[type=text]{width:100%;font:inherit;font-size:20px;padding:14px 16px;border
 .page .txt{font-family:Jua,system-ui,sans-serif;font-size:30px;text-align:center;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:18px;word-break:keep-all}
 button:disabled{opacity:.45}
 [hidden]{display:none!important}
+.timer{align-self:center;font-family:Jua,system-ui,sans-serif;font-size:26px}
+.timer.hot{color:var(--red)}
+.page .head{display:flex;justify-content:space-between;gap:10px}
 </style>
 </head>
 <body>
@@ -99,6 +102,7 @@ button:disabled{opacity:.45}
   </section>
 
   <section class="screen" id="s-draw">
+    <p class="timer" id="timer"></p>
     <div id="guessBox" style="display:flex;flex-direction:column;gap:10px">
       <div class="prompt"><h2>이 그림은?</h2><span class="tag" id="gTurn"></span></div>
       <img class="shot" id="gImg" alt="앞사람이 그린 그림">
@@ -122,14 +126,15 @@ button:disabled{opacity:.45}
   <section class="screen pass" id="s-wait">
     <h2>다른 사람을 기다리는 중</h2>
     <p class="sub" id="waiting"></p>
-    <button class="ghost" id="skip" hidden>안 오는 사람 빼고 진행하기</button>
   </section>
 
   <section class="screen" id="s-reveal">
-    <h2>결과 보기</h2>
-    <div class="names" id="names"></div>
+    <div class="prompt"><h2 id="rTitle"></h2><span class="tag" id="rCount"></span></div>
     <div id="book" style="display:flex;flex-direction:column;gap:16px"></div>
-    <button class="go" id="again" hidden>한 판 더</button>
+    <div class="spacer"></div>
+    <p class="sub" id="rHint" style="text-align:center">방장이 넘기고 있어요</p>
+    <button class="go" id="nextCard" hidden></button>
+    <button class="go" id="again" hidden>다음 게임 하기</button>
   </section>
 </main>
 
@@ -138,26 +143,26 @@ button:disabled{opacity:.45}
 <script>
 {
 const CATS = {
-  "스포츠":"축구,야구,농구,배구,테니스,탁구,배드민턴,골프,볼링,수영,스키,스노보드,피겨스케이팅,마라톤,권투,태권도,유도,씨름,양궁,펜싱,역도,체조,서핑,암벽등반,승마",
-  "동물":"기린,코끼리,펭귄,캥거루,나무늘보,고슴도치,판다,사자,호랑이,원숭이,낙타,얼룩말,하마,악어,햄스터,토끼,다람쥐,부엉이,공작새,타조,박쥐,거북이,여우,코알라,뱀",
-  "바다 생물":"문어,오징어,해파리,돌고래,고래,상어,불가사리,해마,꽃게,바닷가재,새우,조개,소라,복어,가오리,해달,물개,바다코끼리,성게,말미잘,산호,갈치,아귀,장어,금붕어",
-  "음식":"떡볶이,김밥,라면,치킨,삼겹살,비빔밥,김치찌개,냉면,짜장면,짬뽕,초밥,피자,햄버거,스파게티,만두,순대,족발,삼계탕,돈가스,카레,샌드위치,핫도그,계란후라이,새우튀김,마라탕",
-  "디저트·음료":"붕어빵,호떡,솜사탕,팥빙수,아이스크림,도넛,케이크,마카롱,와플,푸딩,젤리,초콜릿,막대사탕,쿠키,크루아상,탕후루,팝콘,커피,버블티,콜라,주스,우유,막걸리,맥주,핫초코",
-  "과일·채소":"수박,바나나,딸기,포도,사과,파인애플,복숭아,체리,레몬,키위,참외,감,귤,옥수수,당근,양파,마늘,고추,브로콜리,버섯,호박,가지,고구마,오이,배추",
-  "직업":"소방관,경찰관,요리사,치과의사,우주비행사,마술사,발레리나,농부,어부,화가,가수,판사,간호사,미용사,조종사,택배기사,목수,사진작가,아나운서,과학자,지휘자,광부,환경미화원,해녀,바리스타",
-  "캐릭터·판타지":"해적,닌자,외계인,흡혈귀,인어공주,산타클로스,슈퍼히어로,로봇,유니콘,공룡,용,도깨비,마녀,좀비,미라,요정,천사,저승사자,눈사람,허수아비,늑대인간,구미호,마법사,기사,유령",
-  "장소":"놀이공원,수영장,찜질방,노래방,편의점,미용실,병원,도서관,교회,학교,은행,영화관,동물원,수족관,박물관,공항,기차역,주유소,세탁소,빵집,시장,캠핑장,목욕탕,감옥,PC방",
-  "여행·명소":"에펠탑,피라미드,자유의 여신상,만리장성,남산타워,첨성대,경복궁,제주도,한라산,독도,후지산,피사의 사탑,오페라하우스,스핑크스,타지마할,개선문,풍차,콜로세움,빅벤,금문교,모아이 석상,광화문,오로라,온천,무인도",
-  "자연·날씨":"화산,무지개,태풍,번개,보름달,별똥별,사막,빙산,폭포,홍수,지진,눈사태,안개,소나기,노을,일출,파도,동굴,오아시스,정글,은하수,단풍,벚꽃,회오리바람,고드름",
-  "가전·전자":"냉장고,세탁기,선풍기,에어컨,로봇청소기,전자레인지,텔레비전,컴퓨터,노트북,휴대폰,리모컨,카메라,헤드폰,스피커,프린터,밥솥,믹서기,다리미,헤어드라이어,가습기,토스터,게임기,마이크,스마트워치,블랙박스",
-  "생활용품":"우산,안경,칫솔,치약,비누,수건,베개,이불,거울,빗,가위,열쇠,자물쇠,지갑,옷걸이,빨래집게,고무장갑,국자,프라이팬,휴지,면도기,손톱깎이,저금통,모래시계,부채",
-  "탈것":"자전거,오토바이,자동차,버스,택시,기차,지하철,비행기,헬리콥터,잠수함,열기구,로켓,크루즈선,요트,돛단배,뗏목,소방차,구급차,경찰차,트럭,지게차,굴착기,케이블카,마차,킥보드",
-  "악기·음악":"피아노,기타,바이올린,첼로,드럼,플루트,트럼펫,색소폰,하모니카,리코더,하프,아코디언,탬버린,캐스터네츠,트라이앵글,실로폰,장구,북,꽹과리,징,가야금,단소,우쿨렐레,오르골,메트로놈",
-  "학용품·사무":"연필,볼펜,지우개,자석,공책,책가방,필통,크레파스,색연필,붓,물감,칠판,분필,계산기,스테이플러,클립,압정,포스트잇,명함,도장,서류가방,결재판,지구본,돋보기,현미경",
-  "몸·생리현상":"방귀,딸꾹질,하품,재채기,잠꼬대,코골이,눈물,콧물,트림,식은땀,닭살,다크서클,여드름,흰머리,대머리,콧수염,보조개,배꼽,지문,심장,뇌,치통,두통,근육,뱃살",
-  "행동·놀이":"눈싸움,베개싸움,술래잡기,숨바꼭질,줄다리기,팔씨름,윙크,박수,악수,요가,줄넘기,훌라후프,빨래,설거지,낚시,등산,번지점프,셀카,연날리기,제기차기,윷놀이,팽이치기,그네타기,물구나무,공중제비",
-  "직장·일상":"야근,월요병,지각,회식,퇴근,출근길,회의,발표,면접,승진,월급날,휴가,낮잠,늦잠,다이어트,이사,대청소,장보기,줄서기,길 잃기,충전,분리수거,교통체증,주차,택배상자",
-  "행사·기념일":"결혼식,생일파티,졸업식,입학식,돌잔치,환갑잔치,크리스마스트리,불꽃놀이,캠프파이어,소풍,수학여행,신혼여행,고백,프러포즈,첫눈,세배,송편,보물찾기,운동회,장기자랑,콘서트,올림픽,월드컵,핼러윈,복주머니"
+  "스포츠":"축구,야구,농구,배구,테니스,탁구,배드민턴,골프,볼링,수영,스키,스노보드,피겨스케이팅,마라톤,권투,태권도,유도,씨름,양궁,펜싱,역도,체조,서핑,암벽등반,승마,검도,레슬링,아이스하키,필드하키,럭비,미식축구,크리켓,당구,카누,조정,다이빙,수구,철봉,평행봉,창던지기,원반던지기,높이뛰기,멀리뛰기,장대높이뛰기,컬링,봅슬레이,스케이트보드,패러글라이딩,스카이다이빙,합기도",
+  "동물":"기린,코끼리,펭귄,캥거루,나무늘보,고슴도치,판다,사자,호랑이,원숭이,낙타,얼룩말,하마,악어,햄스터,토끼,다람쥐,부엉이,공작새,타조,박쥐,거북이,여우,코알라,뱀,늑대,사슴,멧돼지,너구리,두더지,카멜레온,이구아나,개구리,두꺼비,앵무새,독수리,참새,비둘기,까마귀,오리,거위,닭,돼지,젖소,염소,양,고양이,강아지,고릴라,치타",
+  "바다 생물":"문어,오징어,해파리,돌고래,고래,상어,불가사리,해마,꽃게,바닷가재,새우,조개,소라,복어,가오리,해달,물개,바다코끼리,성게,말미잘,산호,갈치,아귀,장어,금붕어,범고래,돌돔,광어,고등어,참치,연어,꽁치,멸치,날치,청새치,개복치,흰동가리,전기뱀장어,주꾸미,낙지,꼴뚜기,대게,가재,따개비,전복,굴,홍합,멍게,해삼,바다거북",
+  "음식":"떡볶이,김밥,라면,치킨,삼겹살,비빔밥,김치찌개,냉면,짜장면,짬뽕,초밥,피자,햄버거,스파게티,만두,순대,족발,삼계탕,돈가스,카레,샌드위치,핫도그,계란후라이,새우튀김,마라탕,된장찌개,부대찌개,갈비탕,설렁탕,감자탕,닭갈비,찜닭,보쌈,곱창,막창,육회,잡채,파전,김치전,떡국,칼국수,수제비,우동,쌀국수,월남쌈,타코,스테이크,샐러드,볶음밥,유부초밥",
+  "디저트·음료":"붕어빵,호떡,솜사탕,팥빙수,아이스크림,도넛,케이크,마카롱,와플,푸딩,젤리,초콜릿,막대사탕,쿠키,크루아상,탕후루,팝콘,커피,버블티,콜라,주스,우유,막걸리,맥주,핫초코,약과,한과,인절미,꿀떡,찹쌀떡,양갱,식혜,수정과,에이드,스무디,밀크셰이크,녹차,홍차,탄산수,와인,소주,샴페인,티라미수,슈크림,타르트,카스텔라,화과자,껌,누룽지,붕어싸만코",
+  "과일·채소":"수박,바나나,딸기,포도,사과,파인애플,복숭아,체리,레몬,키위,참외,감,귤,옥수수,당근,양파,마늘,고추,브로콜리,버섯,호박,가지,고구마,오이,배추,망고,자두,살구,석류,무화과,블루베리,멜론,코코넛,아보카도,밤,대추,호두,땅콩,무,감자,상추,깻잎,시금치,콩나물,피망,파프리카,연근,도라지,생강,부추",
+  "직업":"소방관,경찰관,요리사,치과의사,우주비행사,마술사,발레리나,농부,어부,화가,가수,판사,간호사,미용사,조종사,택배기사,목수,사진작가,아나운서,과학자,지휘자,광부,환경미화원,해녀,바리스타,의사,변호사,선생님,프로그래머,디자이너,건축가,수의사,약사,승무원,기관사,경호원,탐정,성우,배우,개그맨,모델,작가,만화가,제빵사,정원사,사육사,통역사,감독,심판,DJ",
+  "캐릭터·판타지":"해적,닌자,외계인,흡혈귀,인어공주,산타클로스,슈퍼히어로,로봇,유니콘,공룡,용,도깨비,마녀,좀비,미라,요정,천사,저승사자,눈사람,허수아비,늑대인간,구미호,마법사,기사,유령,드라큘라,프랑켄슈타인,강시,처녀귀신,달걀귀신,도사,신선,선녀,난쟁이,거인,켄타우로스,피닉스,해태,봉황,인어왕자,백설공주,신데렐라,피터팬,피노키오,흥부,놀부,콩쥐,심청이,홍길동,사이보그",
+  "장소":"놀이공원,수영장,찜질방,노래방,편의점,미용실,병원,도서관,교회,학교,은행,영화관,동물원,수족관,박물관,공항,기차역,주유소,세탁소,빵집,시장,캠핑장,목욕탕,감옥,PC방,백화점,마트,카페,식당,약국,우체국,경찰서,소방서,법원,시청,터미널,휴게소,주차장,놀이터,운동장,체육관,독서실,학원,꽃집,정육점,철물점,예식장,장례식장,스키장,농장",
+  "여행·명소":"에펠탑,피라미드,자유의 여신상,만리장성,남산타워,첨성대,경복궁,제주도,한라산,독도,후지산,피사의 사탑,오페라하우스,스핑크스,타지마할,개선문,풍차,콜로세움,빅벤,금문교,모아이 석상,광화문,오로라,온천,무인도,앙코르와트,마추픽추,나이아가라 폭포,그랜드캐니언,에베레스트,아마존,사하라 사막,베르사유 궁전,루브르 박물관,런던아이,타워브리지,엠파이어스테이트 빌딩,부르즈 할리파,도쿄타워,자금성,천안문,석굴암,불국사,해운대,광안대교,설악산,지리산,한강,청계천,숭례문",
+  "자연·날씨":"화산,무지개,태풍,번개,보름달,별똥별,사막,빙산,폭포,홍수,지진,눈사태,안개,소나기,노을,일출,파도,동굴,오아시스,정글,은하수,단풍,벚꽃,회오리바람,고드름,함박눈,우박,장마,가뭄,황사,미세먼지,서리,이슬,썰물,밀물,갯벌,절벽,계곡,호수,연못,늪,초원,대나무숲,선인장,해바라기,민들레,연꽃,북극,남극,일식",
+  "가전·전자":"냉장고,세탁기,선풍기,에어컨,로봇청소기,전자레인지,텔레비전,컴퓨터,노트북,휴대폰,리모컨,카메라,헤드폰,스피커,프린터,밥솥,믹서기,다리미,헤어드라이어,가습기,토스터,게임기,마이크,스마트워치,블랙박스,식기세척기,건조기,의류관리기,인덕션,에어프라이어,커피머신,정수기,공기청정기,제습기,전기장판,온풍기,진공청소기,전동칫솔,전기면도기,태블릿,모니터,키보드,마우스,이어폰,보조배터리,충전기,드론,내비게이션,빔프로젝터,체중계",
+  "생활용품":"우산,안경,칫솔,치약,비누,수건,베개,이불,거울,빗,가위,열쇠,자물쇠,지갑,옷걸이,빨래집게,고무장갑,국자,프라이팬,휴지,면도기,손톱깎이,저금통,모래시계,부채,샴푸,린스,바디워시,면봉,귀이개,때수건,대야,바가지,빨래판,빗자루,쓰레받기,걸레,먼지떨이,쓰레기통,냄비,주전자,도마,식칼,뒤집개,젓가락,숟가락,포크,병따개,바늘,실타래",
+  "탈것":"자전거,오토바이,자동차,버스,택시,기차,지하철,비행기,헬리콥터,잠수함,열기구,로켓,크루즈선,요트,돛단배,뗏목,소방차,구급차,경찰차,트럭,지게차,굴착기,케이블카,마차,킥보드,스쿠터,전동휠,세발자전거,유모차,휠체어,인력거,눈썰매,개썰매,인라인스케이트,카누보트,오리배,제트스키,호버크라프트,항공모함,여객선,어선,전투기,글라이더,우주선,비행선,레미콘,청소차,견인차,캠핑카,리무진",
+  "악기·음악":"피아노,기타,바이올린,첼로,드럼,플루트,트럼펫,색소폰,하모니카,리코더,하프,아코디언,탬버린,캐스터네츠,트라이앵글,실로폰,장구,북,꽹과리,징,가야금,단소,우쿨렐레,오르골,메트로놈,비올라,콘트라베이스,클라리넷,오보에,호른,튜바,트롬본,팬파이프,오카리나,백파이프,오르간,키보드 건반,전자기타,베이스기타,만돌린,밴조,마림바,팀파니,심벌즈,봉고,카혼,거문고,해금,아쟁,태평소",
+  "학용품·사무":"연필,볼펜,지우개,자석,공책,책가방,필통,크레파스,색연필,붓,물감,칠판,분필,계산기,스테이플러,클립,압정,포스트잇,명함,도장,서류가방,결재판,지구본,돋보기,현미경,샤프,형광펜,매직,수정테이프,풀,딱풀,테이프,커터칼,자,삼각자,각도기,컴퍼스,연필깎이,색종이,스케치북,원고지,서류철,바인더,화이트보드,복사기,팩스,파쇄기,전화기,사원증,달력",
+  "몸·생리현상":"방귀,딸꾹질,하품,재채기,잠꼬대,코골이,눈물,콧물,트림,식은땀,닭살,다크서클,여드름,흰머리,대머리,콧수염,보조개,배꼽,지문,심장,뇌,치통,두통,근육,뱃살,땀,침,비듬,주근깨,점,쌍꺼풀,속눈썹,눈썹,앞니,사랑니,충치,혓바늘,입술,손금,손톱,발바닥,무릎,팔꿈치,복근,갈비뼈,해골,위장,폐,소름,쥐내림",
+  "행동·놀이":"눈싸움,베개싸움,술래잡기,숨바꼭질,줄다리기,팔씨름,윙크,박수,악수,요가,줄넘기,훌라후프,빨래,설거지,낚시,등산,번지점프,셀카,연날리기,제기차기,윷놀이,팽이치기,그네타기,물구나무,공중제비,딱지치기,구슬치기,공기놀이,고무줄놀이,말뚝박기,닭싸움,수건돌리기,얼음땡,무궁화 꽃이 피었습니다,가위바위보,참참참,묵찌빠,끝말잇기,마피아게임,젠가,바둑,장기,체스,종이접기,비눗방울,눈사람 만들기,모래성 쌓기,물총싸움,스티커 붙이기,인형뽑기",
+  "직장·일상":"야근,월요병,지각,회식,퇴근,출근길,회의,발표,면접,승진,월급날,휴가,낮잠,늦잠,다이어트,이사,대청소,장보기,줄서기,길 잃기,충전,분리수거,교통체증,주차,택배상자,출장,외근,당직,결재,보고서,상사 눈치,칼퇴,연차,점심시간,커피타임,워크숍,송년회,신입사원,퇴사,이직,재택근무,마감,월세,대출,적금,가계부,세차,산책,배달,늦은 답장",
+  "행사·기념일":"결혼식,생일파티,졸업식,입학식,돌잔치,환갑잔치,크리스마스트리,불꽃놀이,캠프파이어,소풍,수학여행,신혼여행,고백,프러포즈,첫눈,세배,송편,보물찾기,운동회,장기자랑,콘서트,올림픽,월드컵,핼러윈,복주머니,설날,추석,어버이날,어린이날,스승의 날,밸런타인데이,화이트데이,빼빼로데이,만우절,식목일,광복절,한글날,개천절,정월대보름,동지,개업식,준공식,시상식,발표회,바자회,벼룩시장,축제,퍼레이드,패션쇼,전시회"
 };
 
 const COLORS = ["#1d1b18","#ff4f2e","#ff9f1c","#ffcf3a","#2fbf71","#2f6bff","#8e4dff","#ff7ab6","#8b5a2b"];
@@ -175,7 +180,8 @@ function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&l
 const okImg = s => typeof s === "string" && s.startsWith("data:image/jpeg;base64,") && s.length < 600000;
 
 /* ---------- 방장: 모든 상태를 갖고, 각 폰에 '지금 보여줄 화면'을 보낸다 ---------- */
-let G = {phase:"lobby", players:[], step:0, round:0, chains:[]};
+let G = {phase:"lobby", players:[], step:0, round:0, chains:[], show:{c:0,k:0}, deadline:0};
+const LIMIT = window.LIMIT || 60000;
 const conns = {}, seen = {};
 try { const s = JSON.parse(store.get("game")); if (s && isHost) { G = s; G.players.forEach(p => p.on = false); } } catch(e){}
 
@@ -187,41 +193,59 @@ function start(){
   const cats = shuffle(Object.keys(CATS)).slice(0, G.players.length);
   G.phase = "play"; G.step = 0; G.round++;
   G.chains = cats.map((cat,i) => ({owner: G.players[i].name, cat, word: shuffle(CATS[cat].split(","))[0], pages: []}));
-  G.players.forEach(p => { p.done = false; p.guess = null; });
+  G.players.forEach(p => { p.done = false; p.guess = null; p.img = null; });
+  G.deadline = Date.now() + LIMIT + 5000;
 }
 // step 0: 제시어 그리기, 1..n-1: 맞히고 그리기, n: 내 스케치북의 마지막 그림 맞히기
+// 시간 안에 못 한 칸은 비워 두고, 다음 사람은 '그 전 것'(마지막 그림 또는 말)을 그대로 받는다
+const lastOf = i => G.chains[chainOf(i)].pages.at(-1);
 function advance(){
   const n = G.players.length;
   G.players.forEach((p,i) => {
     const c = G.chains[chainOf(i)];
-    if (G.step > 0) c.pages.push({t:"guess", by:p.name, text:p.guess || "(못 맞힘)"});
-    if (G.step < n) c.pages.push({t:"draw", by:p.name, img:p.img || ""});
+    if (G.step > 0 && p.guess) c.pages.push({t:"guess", by:p.name, text:p.guess});
+    if (G.step < n && p.img) c.pages.push({t:"draw", by:p.name, img:p.img});
     p.done = false; p.guess = null; p.img = null;
   });
   G.step++;
-  if (G.step > n) G.phase = "reveal";
+  if (G.step > n) { G.phase = "reveal"; G.show = {c:0, k:0}; return; }
+  // 마지막 차례에 맞힐 그림이 없으면 바로 완료
+  if (G.step === n) G.players.forEach((p,i) => { if (lastOf(i)?.t !== "draw") p.done = true; });
+  G.deadline = Date.now() + (G.step === n ? LIMIT : LIMIT*2) + 5000;
+}
+function nextCard(){
+  const {c, k} = G.show;
+  if (k < G.chains[c].pages.length) G.show = {c, k:k+1};
+  else if (c < G.chains.length-1) G.show = {c:c+1, k:0};
+  broadcast();
 }
 function check(){
   if (G.phase === "lobby" && G.players.length >= 3 && G.players.every(p => p.ready && p.on)) start();
-  else if (G.phase === "play" && G.players.every(p => p.done)) advance();
+  else while (G.phase === "play" && G.players.every(p => p.done)) advance();
 }
 function viewFor(p){
   const i = G.players.indexOf(p), n = G.players.length;
   const v = {phase:G.phase, round:G.round, step:G.step, n, you:{ready:p.ready, done:p.done},
     players: G.players.map(q => ({name:q.name, ready:q.ready, on:q.on, done:q.done}))};
   if (G.phase === "play" && !p.done) {
-    const c = G.chains[chainOf(i)];
-    if (G.step === 0) { v.word = c.word; v.cat = c.cat; } else v.img = c.pages[c.pages.length-1].img;
+    const c = G.chains[chainOf(i)], last = c.pages.at(-1);
+    if (last?.t === "draw") v.img = last.img; else v.text = last ? last.text : c.word;
+    if (G.step === 0) v.cat = c.cat;
+    v.left = G.deadline - 5000 - Date.now();
   }
-  if (G.phase === "reveal") { v.chains = G.chains; v.mine = i; }
+  if (G.phase === "reveal") v.show = G.show;
   return v;
 }
 function broadcast(){
   check();
   store.set("game", JSON.stringify(G));
   for (const p of G.players) {
-    if (p.id === me) render(viewFor(p));
-    else if (conns[p.id] && conns[p.id].open) conns[p.id].send(viewFor(p));
+    const c = conns[p.id], v = viewFor(p);
+    if (p.id === me) { if (G.phase === "reveal") v.chains = G.chains; render(v); }
+    else if (c && c.open) {
+      if (G.phase === "reveal" && c.sentRound !== G.round) { v.chains = G.chains; c.sentRound = G.round; }
+      c.send(v);
+    }
   }
 }
 function handle(pid, m){
@@ -238,6 +262,7 @@ function handle(pid, m){
       p = {id:pid, name:nm, ready:false, done:false}; G.players.push(p);
     }
     p.on = true;
+    if (conns[pid]) conns[pid].sentRound = 0;
   } else if (!p) return;
   else if (m.type === "ready" && G.phase === "lobby") p.ready = !!m.on;
   else if (m.type === "submit" && G.phase === "play" && m.round === G.round && m.step === G.step && !p.done) {
@@ -268,6 +293,8 @@ function hostUp(){
   });
   peer.on("disconnected", () => setTimeout(() => !peer.destroyed && peer.reconnect(), 1000));
   peer.on("error", e => { if (e.type === "unavailable-id") { peer.destroy(); setTimeout(hostUp, 2000); } else net("연결 문제: " + e.type); });
+  // 시간이 지나면 응답 없는 사람(화면 꺼짐, 끊김)은 빈칸으로 넘긴다
+  setInterval(() => { if (G.phase === "play" && Date.now() > G.deadline) { G.players.forEach(p => p.done = true); broadcast(); } }, 500);
   // 폰이 말없이 사라지면 '끊김' 처리
   setInterval(() => G.players.forEach(p => { if (p.id !== me && p.on && Date.now() - (seen[p.id] || 0) > 10000) drop(p.id); }), 2000);
   // 화면이 꺼지면 방이 끊기므로 켜 둔다
@@ -306,52 +333,85 @@ function render(v){
   } else if (v.phase === "play") {
     screen("wait");
     $("waiting").textContent = "남은 사람: " + v.players.filter(p => !p.done).map(p => p.name + (p.on ? "" : " (끊김)")).join(", ");
-    $("skip").hidden = !(isHost && v.players.some(p => !p.done && !p.on));
   } else if (v.phase === "reveal") {
-    if (taskKey !== "reveal" + v.round) {
-      taskKey = "reveal" + v.round; screen("reveal");
-      $("names").innerHTML = v.chains.map((c,i) => `<button data-i="${i}">${esc(c.owner)}</button>`).join("");
-      showBook(Math.max(0, v.mine));
-    }
-    $("again").hidden = !isHost;
+    if (v.chains) chains = v.chains;
+    const key = "reveal" + v.round + ":" + v.show.c + ":" + v.show.k;
+    if (chains && key !== taskKey) { taskKey = key; showCards(v.show); }
   }
+  if (v.phase !== "play" || v.you.done) end = 0;
 }
-function showBook(i){
-  const c = view.chains[i];
-  $("names").querySelectorAll("button").forEach(b => b.classList.toggle("go", +b.dataset.i === i));
-  $("book").innerHTML = `<div class="page"><p class="sub">${esc(c.owner)}의 처음 제시어 · ${esc(c.cat)}</p><div class="txt">${esc(c.word)}</div></div>` +
-    c.pages.map(p => `<div class="page"><p class="sub">${esc(p.by)}${p.t === "draw" ? "의 그림" : "의 정답"}</p>${
-      p.t === "draw" ? (okImg(p.img) ? `<img class="shot" src="${p.img}" alt="그림">` : `<div class="txt">(그림 없음)</div>`) : `<div class="txt">${esc(p.text)}</div>`}</div>`).join("");
+let chains = null;
+const tag = (who, label) => `<p class="sub head"><span>${label}</span>${who ? `<span class="tag">${who}</span>` : ""}</p>`;
+function showCards({c, k}){
+  const ch = chains[c], done = k === ch.pages.length, last = done && c === chains.length-1;
+  screen("reveal");
+  $("rTitle").textContent = ch.owner + "의 스케치북";
+  $("rCount").textContent = (c+1) + " / " + chains.length;
+  $("book").innerHTML = `<div class="page">${tag("", "처음 제시어 · " + esc(ch.cat))}<div class="txt">${esc(ch.word)}</div></div>` +
+    ch.pages.slice(0,k).map(p => p.t === "draw"
+      ? `<div class="page">${tag("그린 사람: " + esc(p.by), "그림")}${okImg(p.img) ? `<img class="shot" src="${p.img}" alt="그림">` : ""}</div>`
+      : `<div class="page">${tag("맞힌 사람: " + esc(p.by), "정답")}<div class="txt">${esc(p.text)}</div></div>`).join("");
+  $("nextCard").hidden = !isHost || last;
+  $("nextCard").textContent = done ? "다음 사람 결과 보기" : "다음";
+  $("again").hidden = !isHost || !last;
+  $("rHint").hidden = isHost;
+  $("rHint").textContent = last ? "끝! 방장이 누르면 다음 게임이 시작 화면으로 가요" : "방장이 넘기고 있어요";
+  // 새로 열린 카드가 보이게
+  const card = $("book").lastElementChild, img = card.querySelector("img");
+  const scroll = () => card.scrollIntoView({block:"nearest", behavior:"smooth"});
+  img ? img.onload = scroll : scroll();
 }
-$("names").onclick = e => { const b = e.target.closest("button"); if (b) showBook(+b.dataset.i); };
+$("nextCard").onclick = nextCard;
 
-let guess = "";
+/* ---------- 제한 시간 1분 ---------- */
+let end = 0, stage = "";
+function startTimer(s, left){ stage = s; end = Date.now() + Math.max(0, Math.min(LIMIT, left)); tick(); }
+function tick(){
+  if (!end) return;
+  const sec = Math.max(0, Math.ceil((end - Date.now())/1000));
+  $("timer").textContent = "남은 시간 " + Math.floor(sec/60) + ":" + String(sec%60).padStart(2,"0");
+  $("timer").classList.toggle("hot", sec <= 10);
+  if (Date.now() < end) return;
+  end = 0; $("gIn").blur();
+  if (stage === "draw") return submit(strokes.length ? shot() : "");
+  guess = $("gIn").value.trim();
+  if (guess && view.step < view.n) showDraw(); else submit("");
+}
+setInterval(tick, 250);
+
+let guess = "", stepEnd = 0;
+const shot = () => cv.toDataURL("image/jpeg", 0.7);
 function newTask(v){
   guess = ""; strokes = []; cur = null; paint(); $("gIn").value = ""; $("gIn").placeholder = "정답을 써 주세요";
-  screen("draw");
-  const final = v.step === v.n, turn = final ? "마지막" : "차례 " + (v.step+1) + " / " + v.n;
+  screen("draw"); stepEnd = Date.now() + v.left;
+  const turn = v.step === v.n ? "마지막" : "차례 " + (v.step+1) + " / " + v.n;
   $("gTurn").textContent = turn; $("dTurn").textContent = turn;
-  $("guessBox").hidden = v.step === 0; $("drawBox").hidden = v.step > 0;
-  if (v.step === 0) { $("dLabel").textContent = "내 제시어 · " + v.cat + " (글자·숫자 금지)"; $("dWord").textContent = v.word; }
-  else $("gImg").src = okImg(v.img) ? v.img : "";
+  if (v.img) {
+    $("guessBox").hidden = false; $("drawBox").hidden = true;
+    $("gImg").src = okImg(v.img) ? v.img : "";
+    startTimer("guess", v.left);
+  } else showDraw(v.step === 0 ? "내 제시어 · " + v.cat + " (글자·숫자 금지)" : "이 말을 그려요", v.text);
 }
-function submit(img){ send({type:"submit", round:view.round, step:view.step, guess, img}); }
+function showDraw(label = "내가 쓴 정답을 그려요", word = guess){
+  $("guessBox").hidden = true; $("drawBox").hidden = false;
+  $("dLabel").textContent = label; $("dWord").textContent = word; window.scrollTo(0,0);
+  startTimer("draw", stepEnd - Date.now());
+}
+function submit(img){ end = 0; send({type:"submit", round:view.round, step:view.step, guess, img}); }
 function submitGuess(e){
   e.preventDefault();
   guess = $("gIn").value.trim();
   if (!guess) { $("gIn").placeholder = "정답을 먼저 써 주세요!"; return $("gIn").focus(); }
   $("gIn").blur();
   if (view.step === view.n) return submit("");
-  $("guessBox").hidden = true; $("drawBox").hidden = false;
-  $("dLabel").textContent = "내가 쓴 정답을 그려요"; $("dWord").textContent = guess; window.scrollTo(0,0);
+  showDraw();
 }
 $("gForm").onsubmit = submitGuess; $("gOk").onclick = submitGuess;
 $("done").onclick = () => {
   if (!strokes.length) { $("dLabel").textContent = "한 번이라도 그려야 넘길 수 있어요"; return; }
-  submit(cv.toDataURL("image/jpeg", 0.7));
+  submit(shot());
 };
 $("ready").onclick = () => send({type:"ready", on:!view.you.ready});
-$("skip").onclick = () => { G.players.forEach(p => { if (!p.done && !p.on) p.done = true; }); broadcast(); };
 $("again").onclick = () => { G.phase = "lobby"; G.chains = []; G.players = G.players.filter(p => p.on); G.players.forEach(p => { p.ready = false; p.done = false; }); broadcast(); };
 
 /* ---------- 그림판 ---------- */
