@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>랜덤 그림맞추기</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff8e7,#1e1a14);--card:light-dark(#fff,#2a251d);--ink:light-dark(#1d1b18,#f6efe0);--sub:light-dark(#6d655a,#b9ae9b);--line:light-dark(#e6dcc6,#463d30);--red:#ff4f2e;--yel:#ffcf3a;--blue:#2f6bff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip;overscroll-behavior:none}
+main{max-width:520px;margin:0 auto;min-height:100%;padding:16px 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+h1,h2,.big{font-family:Jua,system-ui,sans-serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:44px}h2{font-size:30px}
+p{margin:0}.sub{color:var(--sub);font-size:15px}
+.screen{display:none;flex-direction:column;gap:14px;flex:1}.screen.on{display:flex}
+.spacer{flex:1}
+button{font:inherit;font-family:Jua,system-ui,sans-serif;font-size:20px;border:0;border-radius:16px;min-height:56px;padding:0 20px;cursor:pointer;color:#1d1b18;background:var(--yel);box-shadow:0 4px 0 #c99a12}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #c99a12}
+button.go{background:var(--red);color:#fff;box-shadow:0 4px 0 #b8341b}
+button.ghost{background:transparent;color:var(--sub);box-shadow:none;min-height:44px;font-size:16px;font-family:"Gowun Dodum",sans-serif;text-decoration:underline}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
+.card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px}
+.cover{position:relative;padding-top:34px}
+.cover::before{content:"";position:absolute;left:22px;right:22px;top:10px;height:14px;background:radial-gradient(circle,var(--line) 5px,transparent 6px) 0 0/28px 14px repeat-x}
+.stepper{display:flex;align-items:center;gap:12px}
+.stepper button{width:56px;padding:0;flex:none;font-size:28px}
+.stepper output{flex:1;text-align:center;font-family:Jua,sans-serif;font-size:48px}
+label{font-size:15px;color:var(--sub);display:block;margin-bottom:6px}
+input[type=text]{width:100%;font:inherit;font-size:20px;padding:14px 16px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+.word{font-family:Jua,sans-serif;font-size:clamp(44px,14vw,72px);text-align:center;padding:36px 10px;color:var(--red);line-height:1.1;word-break:keep-all}
+.tag{display:inline-block;background:var(--yel);color:#1d1b18;border-radius:999px;padding:2px 12px;font-size:14px;font-family:Jua,sans-serif}
+.prompt{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.prompt b{font-family:Jua,sans-serif;font-weight:400;font-size:26px;color:var(--red);word-break:keep-all}
+.pad{position:relative;width:min(100%,calc(100dvh - 330px));min-width:240px;align-self:center;aspect-ratio:1;border-radius:18px;overflow:hidden;background:#fff;border:2px solid var(--line);box-shadow:0 6px 0 var(--line)}
+.pad canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.tools{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;align-items:center}.tools.t6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.sw{width:100%;max-width:40px;aspect-ratio:1;height:auto;min-height:0;padding:0;border-radius:50%;box-shadow:none;border:3px solid transparent;justify-self:center}
+.sw.on{border-color:var(--ink);transform:scale(1.12)}
+.tb{min-height:44px;font-size:13px;line-height:1.15;word-break:keep-all;padding:0;box-shadow:0 3px 0 var(--line);background:var(--card);color:var(--ink);border:2px solid var(--line);font-family:"Gowun Dodum",sans-serif}
+.tb.on{background:var(--ink);color:var(--bg)}
+.dot{display:inline-block;border-radius:50%;background:currentColor;vertical-align:middle}
+.shot{width:100%;aspect-ratio:1;border-radius:18px;border:2px solid var(--line);background:#fff;display:block;object-fit:contain}
+.pass{align-items:center;justify-content:center;text-align:center;gap:20px}
+.hand{font-size:0;width:150px;height:150px;border-radius:32px;background:var(--red);position:relative;transform:rotate(-8deg);box-shadow:0 10px 0 #b8341b;animation:wob 1.6s ease-in-out infinite}
+.hand::before{content:"";position:absolute;inset:14px 22px 30px;border-radius:14px;background:#fff}
+.hand::after{content:"";position:absolute;left:50%;bottom:10px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#fff}
+@keyframes wob{50%{transform:rotate(8deg) translateX(14px)}}
+.prog{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.prog i{width:12px;height:12px;border-radius:50%;background:var(--line)}.prog i.d{background:var(--red)}
+.deck{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;scrollbar-width:none;flex:1}
+.deck::-webkit-scrollbar{display:none}
+.pg{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;gap:12px}
+.pg .txt{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Jua,sans-serif;font-size:clamp(40px,12vw,64px);line-height:1.15;word-break:keep-all;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:24px;min-height:260px}
+.pg.first .txt{background:var(--red);color:#fff;border-color:var(--red)}
+.pg h3{margin:0;font-family:Jua,sans-serif;font-weight:400;font-size:20px}
+.count{text-align:center;color:var(--sub);font-size:15px}
+.modal{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;padding:16px;z-index:9}
+.modal.on{display:flex}.modal .card{width:100%;max-width:488px;display:flex;flex-direction:column;gap:12px}
+@media(prefers-reduced-motion:reduce){.hand{animation:none}}
+
+.people{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.people li{display:flex;justify-content:space-between;gap:10px}
+.qr{width:min(100%,240px);align-self:center;background:#fff;border-radius:14px;padding:12px}
+.qr svg{display:block;width:100%;height:auto}
+.link{font-size:13px;word-break:break-all;text-align:center}
+.names{display:flex;gap:8px;overflow-x:auto}.names button{flex:none;min-height:44px;font-size:16px}
+.page{display:flex;flex-direction:column;gap:6px}
+.page .txt{font-family:Jua,system-ui,sans-serif;font-size:30px;text-align:center;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:18px;word-break:keep-all}
+button:disabled{opacity:.45}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <p class="tag" id="net" hidden style="align-self:center"></p>
+
+  <section class="screen on" id="s-join">
+    <div class="card cover"><h1>랜덤<br>그림맞추기</h1>
+      <p class="sub" style="margin-top:10px">제시어를 그리고, 옆 사람 그림을 맞히고, 또 그려요. 그림은 다음 사람 폰으로 자동 전달!</p></div>
+    <form id="jForm" class="screen on" style="flex:1">
+      <div class="card"><label for="nick">닉네임</label><input type="text" id="nick" maxlength="10" placeholder="예: 민수" autocomplete="off"></div>
+      <div class="spacer"></div>
+      <button class="go" id="jOk">방 만들기</button>
+    </form>
+  </section>
+
+  <section class="screen" id="s-lobby">
+    <h2>준비 화면</h2>
+    <div class="qr" id="qr"></div>
+    <p class="sub link" id="link"></p>
+    <button id="share">초대 링크 보내기</button>
+    <div class="card"><p class="sub" id="count" style="margin-bottom:8px"></p><ul class="people" id="people"></ul></div>
+    <div class="spacer"></div>
+    <p class="sub" style="text-align:center">3명 이상이 모두 '준비'를 누르면 바로 시작해요</p>
+    <button class="go" id="ready">준비</button>
+  </section>
+
+  <section class="screen" id="s-draw">
+    <div id="guessBox" style="display:flex;flex-direction:column;gap:10px">
+      <div class="prompt"><h2>이 그림은?</h2><span class="tag" id="gTurn"></span></div>
+      <img class="shot" id="gImg" alt="앞사람이 그린 그림">
+      <form id="gForm"><input type="text" id="gIn" maxlength="20" placeholder="정답을 써 주세요" autocomplete="off" enterkeyhint="done"></form>
+      <button class="go" id="gOk">정답 정하기</button>
+    </div>
+    <div id="drawBox" style="display:flex;flex-direction:column;gap:10px">
+      <div class="prompt"><div><p class="sub" id="dLabel"></p><b id="dWord"></b></div><span class="tag" id="dTurn"></span></div>
+      <div class="pad"><canvas id="cv" width="600" height="600"></canvas></div>
+      <div class="tools" id="colors"></div>
+      <div class="tools t6">
+        <button class="tb" data-w="5" aria-label="가늘게"><span class="dot" style="width:6px;height:6px"></span></button>
+        <button class="tb on" data-w="11" aria-label="보통"><span class="dot" style="width:12px;height:12px"></span></button>
+        <button class="tb" data-w="24" aria-label="굵게"><span class="dot" style="width:20px;height:20px"></span></button>
+        <button class="tb" id="eraser">지우개</button><button class="tb" id="undo">취소</button><button class="tb" id="clear">전체<br>삭제</button>
+      </div>
+      <button class="go" id="done">다 그렸어요</button>
+    </div>
+  </section>
+
+  <section class="screen pass" id="s-wait">
+    <h2>다른 사람을 기다리는 중</h2>
+    <p class="sub" id="waiting"></p>
+    <button class="ghost" id="skip" hidden>안 오는 사람 빼고 진행하기</button>
+  </section>
+
+  <section class="screen" id="s-reveal">
+    <h2>결과 보기</h2>
+    <div class="names" id="names"></div>
+    <div id="book" style="display:flex;flex-direction:column;gap:16px"></div>
+    <button class="go" id="again" hidden>한 판 더</button>
+  </section>
+</main>
+
+<script src="peerjs.min.js"></script>
+<script src="qrcode.js"></script>
+<script>
+{
+const CATS = {
+  "스포츠":"축구,야구,농구,배구,테니스,탁구,배드민턴,골프,볼링,수영,스키,스노보드,피겨스케이팅,마라톤,권투,태권도,유도,씨름,양궁,펜싱,역도,체조,서핑,암벽등반,승마",
+  "동물":"기린,코끼리,펭귄,캥거루,나무늘보,고슴도치,판다,사자,호랑이,원숭이,낙타,얼룩말,하마,악어,햄스터,토끼,다람쥐,부엉이,공작새,타조,박쥐,거북이,여우,코알라,뱀",
+  "바다 생물":"문어,오징어,해파리,돌고래,고래,상어,불가사리,해마,꽃게,바닷가재,새우,조개,소라,복어,가오리,해달,물개,바다코끼리,성게,말미잘,산호,갈치,아귀,장어,금붕어",
+  "음식":"떡볶이,김밥,라면,치킨,삼겹살,비빔밥,김치찌개,냉면,짜장면,짬뽕,초밥,피자,햄버거,스파게티,만두,순대,족발,삼계탕,돈가스,카레,샌드위치,핫도그,계란후라이,새우튀김,마라탕",
+  "디저트·음료":"붕어빵,호떡,솜사탕,팥빙수,아이스크림,도넛,케이크,마카롱,와플,푸딩,젤리,초콜릿,막대사탕,쿠키,크루아상,탕후루,팝콘,커피,버블티,콜라,주스,우유,막걸리,맥주,핫초코",
+  "과일·채소":"수박,바나나,딸기,포도,사과,파인애플,복숭아,체리,레몬,키위,참외,감,귤,옥수수,당근,양파,마늘,고추,브로콜리,버섯,호박,가지,고구마,오이,배추",
+  "직업":"소방관,경찰관,요리사,치과의사,우주비행사,마술사,발레리나,농부,어부,화가,가수,판사,간호사,미용사,조종사,택배기사,목수,사진작가,아나운서,과학자,지휘자,광부,환경미화원,해녀,바리스타",
+  "캐릭터·판타지":"해적,닌자,외계인,흡혈귀,인어공주,산타클로스,슈퍼히어로,로봇,유니콘,공룡,용,도깨비,마녀,좀비,미라,요정,천사,저승사자,눈사람,허수아비,늑대인간,구미호,마법사,기사,유령",
+  "장소":"놀이공원,수영장,찜질방,노래방,편의점,미용실,병원,도서관,교회,학교,은행,영화관,동물원,수족관,박물관,공항,기차역,주유소,세탁소,빵집,시장,캠핑장,목욕탕,감옥,PC방",
+  "여행·명소":"에펠탑,피라미드,자유의 여신상,만리장성,남산타워,첨성대,경복궁,제주도,한라산,독도,후지산,피사의 사탑,오페라하우스,스핑크스,타지마할,개선문,풍차,콜로세움,빅벤,금문교,모아이 석상,광화문,오로라,온천,무인도",
+  "자연·날씨":"화산,무지개,태풍,번개,보름달,별똥별,사막,빙산,폭포,홍수,지진,눈사태,안개,소나기,노을,일출,파도,동굴,오아시스,정글,은하수,단풍,벚꽃,회오리바람,고드름",
+  "가전·전자":"냉장고,세탁기,선풍기,에어컨,로봇청소기,전자레인지,텔레비전,컴퓨터,노트북,휴대폰,리모컨,카메라,헤드폰,스피커,프린터,밥솥,믹서기,다리미,헤어드라이어,가습기,토스터,게임기,마이크,스마트워치,블랙박스",
+  "생활용품":"우산,안경,칫솔,치약,비누,수건,베개,이불,거울,빗,가위,열쇠,자물쇠,지갑,옷걸이,빨래집게,고무장갑,국자,프라이팬,휴지,면도기,손톱깎이,저금통,모래시계,부채",
+  "탈것":"자전거,오토바이,자동차,버스,택시,기차,지하철,비행기,헬리콥터,잠수함,열기구,로켓,크루즈선,요트,돛단배,뗏목,소방차,구급차,경찰차,트럭,지게차,굴착기,케이블카,마차,킥보드",
+  "악기·음악":"피아노,기타,바이올린,첼로,드럼,플루트,트럼펫,색소폰,하모니카,리코더,하프,아코디언,탬버린,캐스터네츠,트라이앵글,실로폰,장구,북,꽹과리,징,가야금,단소,우쿨렐레,오르골,메트로놈",
+  "학용품·사무":"연필,볼펜,지우개,자석,공책,책가방,필통,크레파스,색연필,붓,물감,칠판,분필,계산기,스테이플러,클립,압정,포스트잇,명함,도장,서류가방,결재판,지구본,돋보기,현미경",
+  "몸·생리현상":"방귀,딸꾹질,하품,재채기,잠꼬대,코골이,눈물,콧물,트림,식은땀,닭살,다크서클,여드름,흰머리,대머리,콧수염,보조개,배꼽,지문,심장,뇌,치통,두통,근육,뱃살",
+  "행동·놀이":"눈싸움,베개싸움,술래잡기,숨바꼭질,줄다리기,팔씨름,윙크,박수,악수,요가,줄넘기,훌라후프,빨래,설거지,낚시,등산,번지점프,셀카,연날리기,제기차기,윷놀이,팽이치기,그네타기,물구나무,공중제비",
+  "직장·일상":"야근,월요병,지각,회식,퇴근,출근길,회의,발표,면접,승진,월급날,휴가,낮잠,늦잠,다이어트,이사,대청소,장보기,줄서기,길 잃기,충전,분리수거,교통체증,주차,택배상자",
+  "행사·기념일":"결혼식,생일파티,졸업식,입학식,돌잔치,환갑잔치,크리스마스트리,불꽃놀이,캠프파이어,소풍,수학여행,신혼여행,고백,프러포즈,첫눈,세배,송편,보물찾기,운동회,장기자랑,콘서트,올림픽,월드컵,핼러윈,복주머니"
+};
+
+const COLORS = ["#1d1b18","#ff4f2e","#ff9f1c","#ffcf3a","#2fbf71","#2f6bff","#8e4dff","#ff7ab6","#8b5a2b"];
+const $ = id => document.getElementById(id);
+const store = { get(k){ try { return sessionStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { sessionStorage.setItem(k,v); } catch(e){} } };
+const rid = () => Math.random().toString(36).slice(2,8);
+const me = store.get("pid") || rid(); store.set("pid", me);
+let room = new URLSearchParams(location.search).get("r") || "";
+const isHost = !room || store.get("host") === room;
+let peer, hostConn, name = "", view = null, taskKey = "";
+
+function screen(id){ document.querySelectorAll("main>.screen").forEach(s => s.classList.toggle("on", s.id === "s-"+id)); window.scrollTo(0,0); }
+function net(msg){ $("net").textContent = msg || ""; $("net").hidden = !msg; }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+const okImg = s => typeof s === "string" && s.startsWith("data:image/jpeg;base64,") && s.length < 600000;
+
+/* ---------- 방장: 모든 상태를 갖고, 각 폰에 '지금 보여줄 화면'을 보낸다 ---------- */
+let G = {phase:"lobby", players:[], step:0, round:0, chains:[]};
+const conns = {}, seen = {};
+try { const s = JSON.parse(store.get("game")); if (s && isHost) { G = s; G.players.forEach(p => p.on = false); } } catch(e){}
+
+function rand(n){ return Math.floor(Math.random()*n); }
+function shuffle(a){ for (let i = a.length-1; i > 0; i--) { const j = rand(i+1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const chainOf = i => (i - G.step + G.players.length) % G.players.length;
+
+function start(){
+  const cats = shuffle(Object.keys(CATS)).slice(0, G.players.length);
+  G.phase = "play"; G.step = 0; G.round++;
+  G.chains = cats.map((cat,i) => ({owner: G.players[i].name, cat, word: shuffle(CATS[cat].split(","))[0], pages: []}));
+  G.players.forEach(p => { p.done = false; p.guess = null; });
+}
+// step 0: 제시어 그리기, 1..n-1: 맞히고 그리기, n: 내 스케치북의 마지막 그림 맞히기
+function advance(){
+  const n = G.players.length;
+  G.players.forEach((p,i) => {
+    const c = G.chains[chainOf(i)];
+    if (G.step > 0) c.pages.push({t:"guess", by:p.name, text:p.guess || "(못 맞힘)"});
+    if (G.step < n) c.pages.push({t:"draw", by:p.name, img:p.img || ""});
+    p.done = false; p.guess = null; p.img = null;
+  });
+  G.step++;
+  if (G.step > n) G.phase = "reveal";
+}
+function check(){
+  if (G.phase === "lobby" && G.players.length >= 3 && G.players.every(p => p.ready && p.on)) start();
+  else if (G.phase === "play" && G.players.every(p => p.done)) advance();
+}
+function viewFor(p){
+  const i = G.players.indexOf(p), n = G.players.length;
+  const v = {phase:G.phase, round:G.round, step:G.step, n, you:{ready:p.ready, done:p.done},
+    players: G.players.map(q => ({name:q.name, ready:q.ready, on:q.on, done:q.done}))};
+  if (G.phase === "play" && !p.done) {
+    const c = G.chains[chainOf(i)];
+    if (G.step === 0) { v.word = c.word; v.cat = c.cat; } else v.img = c.pages[c.pages.length-1].img;
+  }
+  if (G.phase === "reveal") { v.chains = G.chains; v.mine = i; }
+  return v;
+}
+function broadcast(){
+  check();
+  store.set("game", JSON.stringify(G));
+  for (const p of G.players) {
+    if (p.id === me) render(viewFor(p));
+    else if (conns[p.id] && conns[p.id].open) conns[p.id].send(viewFor(p));
+  }
+}
+function handle(pid, m){
+  if (!m || typeof m !== "object") return;
+  let p = G.players.find(q => q.id === pid);
+  seen[pid] = Date.now();
+  // 3초마다 오는 생존 신호. 상태가 바뀐 게 없으면 다시 보내지 않는다
+  if (m.type === "ping") { if (p && p.on) return; m = {type:"join", name:m.name}; }
+  if (m.type === "join") {
+    if (!p) {
+      if (G.phase !== "lobby" || G.players.length >= 12) { conns[pid]?.send({phase:"full"}); return; }
+      let base = String(m.name || "").trim().slice(0,10) || "손님", nm = base;
+      for (let k = 2; G.players.some(q => q.name === nm); k++) nm = base + k;
+      p = {id:pid, name:nm, ready:false, done:false}; G.players.push(p);
+    }
+    p.on = true;
+  } else if (!p) return;
+  else if (m.type === "ready" && G.phase === "lobby") p.ready = !!m.on;
+  else if (m.type === "submit" && G.phase === "play" && m.round === G.round && m.step === G.step && !p.done) {
+    p.guess = String(m.guess || "").slice(0,20);
+    p.img = okImg(m.img) ? m.img : ""; p.done = true;
+  }
+  broadcast();
+}
+function drop(pid){
+  const p = G.players.find(q => q.id === pid); if (!p) return;
+  p.on = false;
+  if (G.phase === "lobby") G.players = G.players.filter(q => q !== p);
+  broadcast();
+}
+
+/* ---------- 연결 ---------- */
+const send = m => isHost ? handle(me, m) : (hostConn && hostConn.open && hostConn.send(m));
+const opts = () => window.PEER_OPTS || {};
+
+function hostUp(){
+  if (!room) { room = "rg-" + rid() + rid(); store.set("host", room); history.replaceState(null, "", "?r=" + room); }
+  peer = new Peer(room, opts());
+  peer.on("open", () => { net(""); handle(me, {type:"join", name}); });
+  peer.on("connection", c => {
+    let pid = null;
+    c.on("data", m => { if (m && (m.type === "join" || m.type === "ping")) { pid = String(m.pid); if (pid === me) return; conns[pid] = c; } if (pid && conns[pid] === c) handle(pid, m); });
+    c.on("close", () => { if (pid && conns[pid] === c) { delete conns[pid]; drop(pid); } });
+  });
+  peer.on("disconnected", () => setTimeout(() => !peer.destroyed && peer.reconnect(), 1000));
+  peer.on("error", e => { if (e.type === "unavailable-id") { peer.destroy(); setTimeout(hostUp, 2000); } else net("연결 문제: " + e.type); });
+  // 폰이 말없이 사라지면 '끊김' 처리
+  setInterval(() => G.players.forEach(p => { if (p.id !== me && p.on && Date.now() - (seen[p.id] || 0) > 10000) drop(p.id); }), 2000);
+  // 화면이 꺼지면 방이 끊기므로 켜 둔다
+  const lock = () => navigator.wakeLock?.request("screen").catch(() => {});
+  lock(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && lock());
+}
+function guestUp(){
+  peer = new Peer(opts());
+  const dial = () => {
+    if (peer.destroyed || (hostConn && hostConn.open)) return;
+    if (peer.disconnected) return peer.reconnect();
+    hostConn?.close();
+    const c = hostConn = peer.connect(room, {reliable:true});
+    c.on("open", () => { net(""); c.send({type:"join", pid:me, name}); });
+    c.on("data", render);
+  };
+  peer.on("open", dial);
+  peer.on("error", e => net(e.type === "peer-unavailable" ? "방을 찾는 중… (방장 화면이 켜져 있어야 해요)" : "연결 문제: " + e.type));
+  setInterval(() => { if (hostConn?.open) hostConn.send({type:"ping", pid:me, name}); }, 3000);
+  setInterval(() => { if (!hostConn || !hostConn.open) { net("연결하는 중…"); dial(); } }, 3000);
+}
+addEventListener("pagehide", () => hostConn?.close());
+
+/* ---------- 화면 ---------- */
+function render(v){
+  view = v;
+  if (v.phase === "full") { net("이미 시작했거나 방이 가득 찼어요. 다음 판에 새로고침해 주세요."); return; }
+  if (v.phase === "lobby") {
+    taskKey = ""; screen("lobby");
+    $("count").textContent = "참여 중 " + v.players.length + "명";
+    $("people").innerHTML = v.players.map(p => `<li><span>${esc(p.name)}</span><span class="${p.ready?'tag':'sub'}">${p.ready?'준비 완료':'대기'}</span></li>`).join("");
+    $("ready").textContent = v.you.ready ? "준비 취소" : "준비";
+  } else if (v.phase === "play" && !v.you.done) {
+    const key = v.round + ":" + v.step;
+    if (key !== taskKey) { taskKey = key; newTask(v); }
+  } else if (v.phase === "play") {
+    screen("wait");
+    $("waiting").textContent = "남은 사람: " + v.players.filter(p => !p.done).map(p => p.name + (p.on ? "" : " (끊김)")).join(", ");
+    $("skip").hidden = !(isHost && v.players.some(p => !p.done && !p.on));
+  } else if (v.phase === "reveal") {
+    if (taskKey !== "reveal" + v.round) {
+      taskKey = "reveal" + v.round; screen("reveal");
+      $("names").innerHTML = v.chains.map((c,i) => `<button data-i="${i}">${esc(c.owner)}</button>`).join("");
+      showBook(Math.max(0, v.mine));
+    }
+    $("again").hidden = !isHost;
+  }
+}
+function showBook(i){
+  const c = view.chains[i];
+  $("names").querySelectorAll("button").forEach(b => b.classList.toggle("go", +b.dataset.i === i));
+  $("book").innerHTML = `<div class="page"><p class="sub">${esc(c.owner)}의 처음 제시어 · ${esc(c.cat)}</p><div class="txt">${esc(c.word)}</div></div>` +
+    c.pages.map(p => `<div class="page"><p class="sub">${esc(p.by)}${p.t === "draw" ? "의 그림" : "의 정답"}</p>${
+      p.t === "draw" ? (okImg(p.img) ? `<img class="shot" src="${p.img}" alt="그림">` : `<div class="txt">(그림 없음)</div>`) : `<div class="txt">${esc(p.text)}</div>`}</div>`).join("");
+}
+$("names").onclick = e => { const b = e.target.closest("button"); if (b) showBook(+b.dataset.i); };
+
+let guess = "";
+function newTask(v){
+  guess = ""; strokes = []; cur = null; paint(); $("gIn").value = ""; $("gIn").placeholder = "정답을 써 주세요";
+  screen("draw");
+  const final = v.step === v.n, turn = final ? "마지막" : "차례 " + (v.step+1) + " / " + v.n;
+  $("gTurn").textContent = turn; $("dTurn").textContent = turn;
+  $("guessBox").hidden = v.step === 0; $("drawBox").hidden = v.step > 0;
+  if (v.step === 0) { $("dLabel").textContent = "내 제시어 · " + v.cat + " (글자·숫자 금지)"; $("dWord").textContent = v.word; }
+  else $("gImg").src = okImg(v.img) ? v.img : "";
+}
+function submit(img){ send({type:"submit", round:view.round, step:view.step, guess, img}); }
+function submitGuess(e){
+  e.preventDefault();
+  guess = $("gIn").value.trim();
+  if (!guess) { $("gIn").placeholder = "정답을 먼저 써 주세요!"; return $("gIn").focus(); }
+  $("gIn").blur();
+  if (view.step === view.n) return submit("");
+  $("guessBox").hidden = true; $("drawBox").hidden = false;
+  $("dLabel").textContent = "내가 쓴 정답을 그려요"; $("dWord").textContent = guess; window.scrollTo(0,0);
+}
+$("gForm").onsubmit = submitGuess; $("gOk").onclick = submitGuess;
+$("done").onclick = () => {
+  if (!strokes.length) { $("dLabel").textContent = "한 번이라도 그려야 넘길 수 있어요"; return; }
+  submit(cv.toDataURL("image/jpeg", 0.7));
+};
+$("ready").onclick = () => send({type:"ready", on:!view.you.ready});
+$("skip").onclick = () => { G.players.forEach(p => { if (!p.done && !p.on) p.done = true; }); broadcast(); };
+$("again").onclick = () => { G.phase = "lobby"; G.chains = []; G.players = G.players.filter(p => p.on); G.players.forEach(p => { p.ready = false; p.done = false; }); broadcast(); };
+
+/* ---------- 그림판 ---------- */
+const cv = $("cv"), cx = cv.getContext("2d");
+let strokes = [], cur = null, color = COLORS[0], width = 11, erase = false;
+$("colors").innerHTML = COLORS.map((c,i) => `<button class="sw${i?'':' on'}" style="background:${c}" data-c="${c}" aria-label="색 ${i+1}"></button>`).join("");
+$("colors").onclick = e => {
+  const b = e.target.closest(".sw"); if (!b) return;
+  color = b.dataset.c; erase = false; $("eraser").classList.remove("on");
+  document.querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x === b));
+};
+document.querySelectorAll("[data-w]").forEach(b => b.onclick = () => {
+  width = +b.dataset.w; document.querySelectorAll("[data-w]").forEach(x => x.classList.toggle("on", x === b));
+});
+$("eraser").onclick = () => { erase = !erase; $("eraser").classList.toggle("on", erase); };
+$("undo").onclick = () => { strokes.pop(); paint(); };
+$("clear").onclick = () => { if (confirm("그림을 다 지울까요?")) { strokes = []; paint(); } };
+function segment(s, a, b){ cx.strokeStyle = s.c; cx.lineWidth = s.w; cx.lineCap = cx.lineJoin = "round"; cx.beginPath(); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); cx.stroke(); }
+function paint(){ cx.fillStyle = "#fff"; cx.fillRect(0,0,600,600); strokes.forEach(s => s.p.forEach((q,i) => segment(s, s.p[Math.max(0,i-1)], q))); }
+function pos(e){ const r = cv.getBoundingClientRect(); return [(e.clientX-r.left)*600/r.width, (e.clientY-r.top)*600/r.height]; }
+cv.addEventListener("pointerdown", e => {
+  e.preventDefault(); cv.setPointerCapture(e.pointerId);
+  cur = {c: erase ? "#fff" : color, w: erase ? width*2 : width, p:[pos(e)]};
+  strokes.push(cur); segment(cur, cur.p[0], cur.p[0]);
+});
+cv.addEventListener("pointermove", e => { if (!cur) return; const a = cur.p[cur.p.length-1], b = pos(e); cur.p.push(b); segment(cur, a, b); });
+["pointerup","pointercancel"].forEach(t => cv.addEventListener(t, () => { cur = null; }));
+
+/* ---------- 입장 ---------- */
+function link(){ return location.origin + location.pathname + "?r=" + room; }
+function join(e){
+  e?.preventDefault();
+  name = $("nick").value.trim();
+  if (!name) return $("nick").focus();
+  store.set("name", name); $("jOk").disabled = true; net("연결하는 중…");
+  isHost ? hostUp() : guestUp();
+  const q = qrcode(0, "M"); q.addData(link()); q.make();
+  $("qr").innerHTML = q.createSvgTag({scalable:true, margin:0}); $("link").textContent = link();
+}
+$("jForm").onsubmit = join;
+$("share").onclick = () => navigator.share ? navigator.share({title:"랜덤 그림맞추기", url:link()}).catch(() => {}) :
+  navigator.clipboard.writeText(link()).then(() => { $("share").textContent = "링크를 복사했어요"; });
+if (room && !isHost) $("jOk").textContent = "참여하기";
+// 새로고침해도 자동으로 다시 들어온다
+if (store.get("name")) { $("nick").value = store.get("name"); if (room) join(); }
+}
+</script>
+</body>
+</html>
